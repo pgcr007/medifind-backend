@@ -15,6 +15,7 @@ const chatRoutes = require('./src/routes/chatRoutes');
 const reminderRoutes = require('./src/routes/reminderRoutes');
 const prescriptionRoutes = require('./src/routes/prescriptionRoutes');
 const reviewRoutes = require('./src/routes/reviewRoutes');
+const stockReportRoutes = require('./src/routes/stockReportRoutes');
 
 const app = express();
 app.use(helmet());
@@ -41,5 +42,6 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/reminders', reminderRoutes);
 app.use('/api/prescriptions', prescriptionRoutes);
 app.use('/api/reviews', reviewRoutes);
+app.use('/api/stock-reports', stockReportRoutes);
 
 module.exports = app;

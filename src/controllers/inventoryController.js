@@ -17,7 +17,7 @@ async function updateInventory(req, res) {
 
     const entry = await Inventory.findOneAndUpdate(
       { pharmacyId, medicineId },
-      { stockQty, price },
+      { stockQty, price, lastVerifiedAt: new Date() },
       { upsert: true, new: true }
     );
 
@@ -119,12 +119,13 @@ async function bulkUpsertInventory(req, res) {
       });
     }
 
+    const verifiedAt = new Date();
     const bulkOps = uniqueRows.map((row) => {
       const medicine = medicineByLowerName.get(row.name.toLowerCase());
       return {
         updateOne: {
           filter: { pharmacyId, medicineId: medicine._id },
-          update: { $set: { stockQty: row.stockQty, price: row.price } },
+          update: { $set: { stockQty: row.stockQty, price: row.price, lastVerifiedAt: verifiedAt } },
           upsert: true
         }
       };
@@ -138,5 +139,40 @@ async function bulkUpsertInventory(req, res) {
   }
 }
 
+// POST /inventory/:pharmacyId/verify — owner confirms stock is still accurate.
+// Body (optional): { medicineIds: [...] } to confirm only some items; omit to confirm everything.
+// Only lastVerifiedAt changes, so quantities and prices are never altered by a confirmation.
+async function verifyInventory(req, res) {
+  try {
+    const { pharmacyId } = req.params;
+    const { medicineIds } = req.body || {};
 
-module.exports = { updateInventory, getInventoryByPharmacy, deleteInventoryItem , bulkUpsertInventory };
+    const pharmacy = await Pharmacy.findById(pharmacyId);
+    if (!pharmacy) return res.status(404).json({ error: 'Pharmacy not found' });
+
+    if (pharmacy.ownerUserId.toString() !== req.user.id) {
+      return res.status(403).json({ error: 'You do not own this pharmacy' });
+    }
+
+    const filter = { pharmacyId };
+    if (medicineIds !== undefined) {
+      if (!Array.isArray(medicineIds) || medicineIds.length === 0) {
+        return res.status(400).json({ error: 'medicineIds must be a non-empty array when provided' });
+      }
+      filter.medicineId = { $in: medicineIds };
+    }
+
+    const verifiedAt = new Date();
+    const result = await Inventory.updateMany(filter, { $set: { lastVerifiedAt: verifiedAt } });
+
+    res.json({
+      message: `${result.modifiedCount} inventory items confirmed`,
+      count: result.modifiedCount,
+      lastVerifiedAt: verifiedAt
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+module.exports = { updateInventory, getInventoryByPharmacy, deleteInventoryItem, bulkUpsertInventory, verifyInventory };

@@ -101,6 +101,15 @@ async function updateReservationStatus(req, res) {
       );
     }
 
+    // A pharmacy confirming a reservation is itself a live statement that the
+    // item is on the shelf, so it refreshes the entry's verification time.
+    if (status === 'confirmed') {
+      await Inventory.findOneAndUpdate(
+        { pharmacyId: reservation.pharmacyId, medicineId: reservation.medicineId },
+        { $set: { lastVerifiedAt: new Date() } }
+      );
+    }
+
     reservation.status = status;
     await reservation.save();
 
