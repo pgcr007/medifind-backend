@@ -40,9 +40,19 @@ describe("medicine barcodes", () => {
     expect(res.body.name).toBe("Dolo 650");
   });
 
-  it("rejects a barcode that is not 8-14 digits", async () => {
+  it("rejects a barcode with invalid characters or length", async () => {
     const med = await Medicine.create({ name: "Dolo 650" });
-    expect((await put(med._id, { barcode: "abc123" })).status).toBe(400);
+    expect((await put(med._id, { barcode: "ab" })).status).toBe(400);
+    expect((await put(med._id, { barcode: "abc 12!" })).status).toBe(400);
+    expect((await put(med._id, { barcode: "1234567" })).status).toBe(400);
+  });
+
+  it("saves a Code 128 alphanumeric barcode and finds the medicine by it", async () => {
+    const med = await Medicine.create({ name: "Dolo 650" });
+    expect((await put(med._id, { barcode: "MED-00123" })).status).toBe(200);
+    const res = await request(app).get("/api/medicines/barcode/MED-00123");
+    expect(res.status).toBe(200);
+    expect(res.body.name).toBe("Dolo 650");
   });
 
   it("rejects a barcode already used by another medicine", async () => {
